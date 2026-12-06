@@ -284,6 +284,62 @@ def insert(f, root, next_block, key, value):
     return root, next_block
 
 
+
+# Give out every key and value in order
+# only 1 node is in memory because the parent id is used to go back up
+def all_pairs(f, root):
+    if root == 0:
+        return
+    node = read_node(f, root)
+
+    # Go down the left side to the first leaf
+    while node.children[0] != 0:
+        child_id = node.children[0]
+        drop_node()
+        node = read_node(f, child_id)
+
+    i = 0
+    while True:
+        if i < len(node.keys):
+            yield node.keys[i], node.values[i]
+            i += 1
+
+            # After a key go down the left side of the child to the right of it
+            if node.children[0] != 0:
+                child_id = node.children[i]
+                drop_node()
+                node = read_node(f, child_id)
+                while node.children[0] != 0:
+                    child_id = node.children[0]
+                    drop_node()
+                    node = read_node(f, child_id)
+                i = 0
+        else:
+            # Out of keys so go back up and find where we came from
+            if node.parent == 0:
+                drop_node()
+                return
+            came_from = node.block_id
+            parent_id = node.parent
+            drop_node()
+            node = read_node(f, parent_id)
+            if came_from not in node.children:
+                print("Error: a parent id is wrong so the file is bad", file=sys.stderr)
+                sys.exit(1)
+            i = node.children.index(came_from)
+
+
+# Check that a path is a real file
+def check_file(name):
+    if not os.path.exists(name):
+        print(f"Error: {name} does not exist", file=sys.stderr)
+        return False
+    if not os.path.isfile(name):
+        print(f"Error: {name} is not a regular file", file=sys.stderr)
+        return False
+    return True
+
+
 # Create a new index file
 def cmd_create(args):
     if len(args) != 1:
@@ -356,17 +412,116 @@ def cmd_search(args):
 
 # Load keys and values from a csv file
 def cmd_load(args):
-    print("not done yet")
+    if len(args) != 2:
+        print("Error: usage: project3 load <indexfile> <csvfile>", file=sys.stderr)
+        return 1
+    opened = open_index(args[0])
+    if opened is None:
+        return 1
+    f, root, next_block = opened
+
+    if not check_file(args[1]):
+        f.close()
+        return 1
+    try:
+        csv = open(args[1], "r", encoding="utf-8-sig", errors="replace")
+    except OSError as e:
+        f.close()
+        print(f"Error: could not open {args[1]}: {e.strerror}", file=sys.stderr)
+        return 1
+
+    loaded = 0
+    skipped = 0
+    with f, csv:
+        for line_number, line in enumerate(csv, 1):
+            line = line.strip()
+            if line == "":
+                continue
+            parts = [p.strip() for p in line.split(",")]
+            if len(parts) != 2:
+                print(f"Warning: line {line_number} skipped: needs to look like key,value", file=sys.stderr)
+                skipped += 1
+                continue
+            key_text, value_text = parts
+            if not (key_text.isascii() and key_text.isdigit()):
+                print(f"Warning: line {line_number} skipped: key must be a whole number that is not negative but got '{key_text}'", file=sys.stderr)
+                skipped += 1
+                continue
+            if not (value_text.isascii() and value_text.isdigit()):
+                print(f"Warning: line {line_number} skipped: value must be a whole number that is not negative but got '{value_text}'", file=sys.stderr)
+                skipped += 1
+                continue
+            key = int(key_text)
+            value = int(value_text)
+            if key > MAX_NUMBER or value > MAX_NUMBER:
+                print(f"Warning: line {line_number} skipped: number is too big", file=sys.stderr)
+                skipped += 1
+                continue
+            if search(f, root, key) is not None:
+                print(f"Warning: line {line_number} skipped: key {key} is already in the index", file=sys.stderr)
+                skipped += 1
+                continue
+            root, next_block = insert(f, root, next_block, key, value)
+            write_header(f, root, next_block)
+            loaded += 1
+    print(f"Loaded {loaded} pairs and skipped {skipped}")
+    if skipped > 0:
+        print(f"Error: {skipped} lines could not be loaded", file=sys.stderr)
+        return 1
+    return 0
 
 
 # Print every key and value
 def cmd_print(args):
-    print("not done yet")
+    if len(args) != 1:
+        print("Error: usage: project3 print <indexfile>", file=sys.stderr)
+        return 1
+    opened = open_index(args[0])
+    if opened is None:
+        return 1
+    f, root, next_block = opened
+    with f:
+        for key, value in all_pairs(f, root):
+            print(f"{key},{value}")
+    return 0
 
 
 # Save every key and value to a csv file
 def cmd_extract(args):
-    print("not done yet")
+    if len(args) != 2:
+        print("Error: usage: project3 extract <indexfile> <outputfile>", file=sys.stderr)
+        return 1
+    opened = open_index(args[0])
+    if opened is None:
+        return 1
+    f, root, next_block = opened
+
+    # x mode so an existing file is never changed
+    try:
+        out = open(args[1], "x")
+    except FileExistsError:
+        f.close()
+        print(f"Error: {args[1]} already exists", file=sys.stderr)
+        return 1
+    except OSError as e:
+        f.close()
+        print(f"Error: could not create {args[1]}: {e.strerror}", file=sys.stderr)
+        return 1
+
+    count = 0
+    try:
+        with f, out:
+            for key, value in all_pairs(f, root):
+                out.write(f"{key},{value}\n")
+                count += 1
+    except OSError as e:
+        # do not leave a half written file around
+        if os.path.exists(args[1]):
+            os.remove(args[1])
+        print(f"Error: could not write {args[1]}: {e.strerror}", file=sys.stderr)
+        return 1
+    print(f"Extracted {count} pairs to {args[1]}")
+    return 0
 
 
 # Show how to use the program
@@ -396,11 +551,11 @@ def main():
     elif command == "search":
         return cmd_search(args)
     elif command == "load":
-        cmd_load(args)
+        return cmd_load(args)
     elif command == "print":
-        cmd_print(args)
+        return cmd_print(args)
     elif command == "extract":
-        cmd_extract(args)
+        return cmd_extract(args)
     else:
         print(f"unknown command {command}")
         print_usage()
@@ -409,4 +564,12 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except BrokenPipeError:
+        # happens when the output goes to something like head that closes early
+        try:
+            sys.stderr.close()
+        except Exception:
+            pass
+        sys.exit(0)

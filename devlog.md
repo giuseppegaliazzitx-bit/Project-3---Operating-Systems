@@ -50,3 +50,20 @@ in that crashes if more than 3 nodes are loaded and it never went over 3 with
 3000 random keys, and the tree was still correct after checking the whole
 file. Duplicate keys are an error and the file stays the same. Next session is
 load, print and extract.
+
+## Session 3
+
+### Dec 6, 2:03pm - Plan
+Today I want to add load, print and extract. Load will read a csv and use
+insert for each line. Print and extract have to go over every pair in order
+without keeping more than 3 nodes in memory, and extract should fail if the
+output file already exists.
+
+### Dec 6, 2:04pm - Reflection
+Load, print and extract all work. A recursive walk would keep every node on
+the way down and the tree can be more than 3 levels deep, so I used the parent
+id stored in each node to go back up and only 1 node is in memory the whole
+time. Extract uses x mode so if the file already exists it fails and is not
+changed. For load, a bad line or a duplicate prints a warning with the line
+number and gets skipped, and the rest of the file still loads. Next session
+is error handling cleanup and final testing.
