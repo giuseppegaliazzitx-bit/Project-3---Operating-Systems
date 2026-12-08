@@ -526,13 +526,13 @@ def cmd_extract(args):
 
 # Show how to use the program
 def print_usage():
-    print("usage: project3 <command> <args>")
-    print("  create <indexfile>")
-    print("  insert <indexfile> <key> <value>")
-    print("  search <indexfile> <key>")
-    print("  load <indexfile> <csvfile>")
-    print("  print <indexfile>")
-    print("  extract <indexfile> <outputfile>")
+    print("usage: project3 <command> <args>", file=sys.stderr)
+    print("  create <indexfile>", file=sys.stderr)
+    print("  insert <indexfile> <key> <value>", file=sys.stderr)
+    print("  search <indexfile> <key>", file=sys.stderr)
+    print("  load <indexfile> <csvfile>", file=sys.stderr)
+    print("  print <indexfile>", file=sys.stderr)
+    print("  extract <indexfile> <outputfile>", file=sys.stderr)
 
 
 # Run the right command
@@ -557,7 +557,7 @@ def main():
     elif command == "extract":
         return cmd_extract(args)
     else:
-        print(f"unknown command {command}")
+        print(f"Error: unknown command {command}", file=sys.stderr)
         print_usage()
         return 1
     return 0

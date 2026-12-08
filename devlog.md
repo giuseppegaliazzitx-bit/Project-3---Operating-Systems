@@ -53,13 +53,13 @@ load, print and extract.
 
 ## Session 3
 
-### Dec 6, 2:03pm - Plan
+### Dec 6, 1:03pm - Plan
 Today I want to add load, print and extract. Load will read a csv and use
 insert for each line. Print and extract have to go over every pair in order
 without keeping more than 3 nodes in memory, and extract should fail if the
 output file already exists.
 
-### Dec 6, 2:04pm - Reflection
+### Dec 6, 2:24pm - Reflection
 Load, print and extract all work. A recursive walk would keep every node on
 the way down and the tree can be more than 3 levels deep, so I used the parent
 id stored in each node to go back up and only 1 node is in memory the whole
@@ -67,3 +67,18 @@ time. Extract uses x mode so if the file already exists it fails and is not
 changed. For load, a bad line or a duplicate prints a warning with the line
 number and gets skipped, and the rest of the file still loads. Next session
 is error handling cleanup and final testing.
+
+## Session 4
+
+### Dec 6, 2:34pm - Plan
+This should be the last session. I want to go through every command and make
+sure the error handling matches the assignment, then test everything, including
+the cases where a file already exists or the input is bad.
+
+### Dec 6, 4:05pm - Reflection
+I went back through the assignment and tested every command, both the normal
+cases and the error cases. The only small change I made was sending the usage
+message and unknown command errors to stderr like the other errors, so a typo
+in the command name does not print on standard output. The hardest part of the
+whole project was splitting and staying under 3 nodes in memory, but using the
+parent ids and a counter made that work. I think it is done.
